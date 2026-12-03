@@ -136,7 +136,7 @@ router.get("/", async (req, res) => {
             .leftJoin(user, eq(classes.teacherId, user.id))
             .where(whereClause);
 
-        const totalCount = countResult[0]?.count ?? 0;
+        const totalCount = Number(countResult[0]?.count ?? 0);
 
         const classesList = await db
             .select({
@@ -350,7 +350,7 @@ router.get("/:id/users", authorise([USER_ROLES.ADMIN, USER_ROLES.TEACHER]), asyn
                     .leftJoin(enrollments, eq(user.id, enrollments.studentId))
                     .where(and(eq(user.role, role), eq(enrollments.classId, classId)));
 
-        const totalCount = countResult[0]?.count ?? 0;
+    const totalCount = Number(countResult[0]?.count ?? 0);
 
         const usersList =
             role === USER_ROLES.TEACHER
