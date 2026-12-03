@@ -114,6 +114,8 @@ router.post("/", async (req, res) => {
         const userId = req.user?.id;
         const userRole = (req.user?.role as string) || "";
 
+        if (!userId || userId.length === 0) return res.status(400).json({ error: "User ID not found" });
+
         const { targetUserId, documentType } = req.body;
 
         if (!documentType || documentType !== "student_welcome_pack") {
