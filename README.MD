@@ -8,7 +8,7 @@ This repository contains the primary server-side services, API routing, and data
 
 ## 🛠️ Tech Stack
 
-Node.js (Express) | PostgreSQL (Neon Serverless) | Drizzle-ORM | Better-auth | Docker
+Node.js (Express) | PostgreSQL (Neon Serverless) | Drizzle-ORM | Better Auth | Docker
 
 ## 🏁 Getting Started
 
