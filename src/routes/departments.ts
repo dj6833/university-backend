@@ -9,7 +9,6 @@ import {
   subjects,
   user,
 } from "../db/schema/index.js";
-import {string} from "better-auth";
 import { USER_ROLES } from "../constants/index.js";
 
 const router = express.Router();

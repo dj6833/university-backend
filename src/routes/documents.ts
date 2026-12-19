@@ -1,11 +1,11 @@
 import express from "express";
-import { and, desc, eq, getTableColumns, sql, or } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, sql } from "drizzle-orm";
 
 import { db } from "../db/index.js";
 import { documents } from "../db/schema/index.js";
 import { publishToQueue } from "../lib/messageBroker.js";
 
-import { GetObjectCommand } from "@aws-sdk/client-s3";
+import { GetObjectCommand, type GetObjectCommandInput } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { s3Client } from "../lib/s3Client.js";
 
@@ -31,7 +31,7 @@ router.get("/", async (req, res) => {
             });
         }
 
-        const { search, page = 1, limit = 10 } = req.query;
+        const { page = 1, limit = 10 } = req.query;
         const currentPage = Math.max(1, +page);
         const limitPerPage = Math.max(1, +limit);
         const offset = (currentPage - 1) * limitPerPage;
@@ -112,17 +112,16 @@ router.get("/", async (req, res) => {
 router.post("/", async (req, res) => {
     try {
         const userId = req.user?.id;
-        const userRole = (req.user?.role as string) || "";
-
+        
         if (!userId || userId.length === 0) return res.status(400).json({ error: "User ID not found" });
 
-        const { targetUserId, documentType } = req.body;
+        const { documentType } = req.body;
 
         if (!documentType || documentType !== "student_welcome_pack") {
             return res.status(400).json({ error: "Invalid parameters", message: "Supported types: student_welcome_pack" });
         }
 
-        let requestedByEndUser = true;
+        const requestedByEndUser = true;
 
         const [newDocumentRecord] = await db
             .insert(documents)
@@ -189,7 +188,7 @@ router.get("/:id/download", async (req, res) => {
         }
 
         const mode = req.query.mode; // e.g., ?mode=download
-        const s3CommandOptions: any = {
+        const s3CommandOptions: GetObjectCommandInput = {
             Bucket: process.env.R2_PRIVATE_BUCKET_NAME,
             Key: documentRecord.fileName,
         };
@@ -208,7 +207,7 @@ router.get("/:id/download", async (req, res) => {
 
         return res.redirect(shortLivedPresignedUrl);
 
-    } catch (error: any) {
+    } catch (error) {
         console.error("GET /documents/id/download error:", error);
         res.status(500).json({ error: "Failed to generate download-document request" });
     }

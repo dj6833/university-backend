@@ -2,7 +2,6 @@ import express from "express";
 import { sql } from "drizzle-orm";
 
 import { db } from "../db/index.js";
-import {sleep} from "../lib/utils";
 
 const router = express.Router();
 

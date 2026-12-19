@@ -5,7 +5,7 @@ import {userSeedImages, fakeEmailDomains} from "./seed-data.js";
 
 type newUser = InferInsertModel<typeof user>;
 
-let userRolesPool:any[] = [];
+let userRolesPool: newUser["role"][] = [];
 
 function randomiseEmailDomain(email:string) {
     if (!email.includes('@')) {

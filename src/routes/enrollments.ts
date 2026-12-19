@@ -2,10 +2,9 @@ import express from "express";
 import {and, desc, eq, getTableColumns, ilike, or, sql} from "drizzle-orm";
 
 import { db, pool} from "../db/index.js";
-import { classes, departments, enrollments, subjects, user, enrollmentClassCountsView } from "../db/schema/index.js";
+import { classes, enrollments, subjects, user, enrollmentClassCountsView } from "../db/schema/index.js";
 
 import { drizzle } from "drizzle-orm/neon-serverless";
-import { Pool } from "@neondatabase/serverless";
 
 if (!process.env.ANALYSIS_SERVICE_URL) throw new Error("ANALYSIS_SERVICE_URL is not set in .env file");
 
@@ -164,14 +163,15 @@ router.post("/", async (req, res) => {
             } finally {
                 client.release(); //Cleanly return the client thread back to pool
             }
-        } catch (error: any) {
-            if (error.message === "ALREADY_ENROLLED") {
+        } catch (error) {
+            const error_message = error instanceof Error ? error.message : "";
+            if (error_message === "ALREADY_ENROLLED") {
                 return res.status(409).json({ error: "Registration failed. Student is already enrolled in this class." });
             }
-            if (error.message === "CLASS_IS_FULL") {
+            if (error_message === "CLASS_IS_FULL") {
                 return res.status(409).json({ error: "Registration failed. This class has reached maximum capacity." });
             }
-            if (error.message === "CLASS_NOT_FOUND") {
+            if (error_message === "CLASS_NOT_FOUND") {
                 return res.status(404).json({ error: "The requested class does not exist." });
             }
 
@@ -214,10 +214,10 @@ router.delete("/:id", async (req, res) => {
 
         const [deletedEnrolment] = await db
             .delete(enrollments)
-            .where(and
-                (
-                eq(enrollments.studentId, userId),
-                eq(enrollments.id, enrolmentId)
+            .where(
+                and(
+                    eq(enrollments.studentId, userId),
+                    eq(enrollments.id, enrolmentId)
                 )
             )
             .returning({ id: enrollments.id });

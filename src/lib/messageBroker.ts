@@ -1,7 +1,6 @@
 import amqplib from 'amqplib';
 
-let connection: any = null;
-let channel: any = null;
+let channel: amqplib.Channel | null = null;
 let isConnected = false;
 let isConnecting = false;
 
@@ -44,14 +43,16 @@ async function attemptConnection(currentDelayMs: number) {
 
         console.log('Attempting background connection handshake to Message Broker...');
 
-        connection = await amqplib.connect(amqpUrl);
-        channel = await connection.createChannel();
+        const activeConnection = await amqplib.connect(amqpUrl);
+        const activeChannel = await activeConnection.createChannel();
+
+        channel = activeChannel;
 
         // assert all required channels concurrently
         await Promise.all(
             registeredQueues.map(async (queueName) => {
                 // use durable queue so tasks survive broker restarts
-                await channel.assertQueue(queueName, { durable: true });
+                await activeChannel.assertQueue(queueName, { durable: true });
                 console.log(`Queue confirmed active: '${queueName}'`);
             })
         );
@@ -61,22 +62,22 @@ async function attemptConnection(currentDelayMs: number) {
         console.log('Successfully initialised all Message Broker connections');
 
         // Wire up event lifecycle monitors to catch sudden drops in production
-        connection.on('error', (err: any) => {
-            console.error('Message Broker socket error caught:', err?.message || err);
+        activeConnection.on('error', (err: Error) => {
+            console.error('Message Broker socket error caught:', err.message || err);
             handleConnectionFailure();
         });
 
-        connection.on('close', () => {
+        activeConnection.on('close', () => {
             console.warn('Message Broker network connection severed.');
             handleConnectionFailure();
         });
 
-    } catch (error: any) {
-        console.error(`Connection failed. Broker is offline. Retrying in ${currentDelayMs / 1000}s... Reason:`, error?.message || error);
+    } catch (error: unknown) {
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        console.error(`Connection failed. Broker is offline. Retrying in ${currentDelayMs / 1000}s... Reason:`, errorMessage);
 
         isConnected = false;
         channel = null;
-        connection = null;
 
         // Calculate the next step in our exponential curve, capping at the maximum delay limit
         const nextDelayMs = Math.min(currentDelayMs * 2, MAX_RETRY_DELAY_MS);
@@ -95,7 +96,6 @@ function handleConnectionFailure() {
 
     isConnected = false;
     channel = null;
-    connection = null;
 
     console.log('Triggering self-healing reconnector sequences...');
     isConnecting = true;
@@ -103,7 +103,7 @@ function handleConnectionFailure() {
 }
 
 export function publishToQueue(queue: string, payload: object): boolean {
-    if (!isBrokerOnline()) {
+    if (!isBrokerOnline() || !channel) {
         throw new Error('Cannot publish message transaction: AMQP connection not initialised.');
     }
 

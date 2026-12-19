@@ -38,7 +38,7 @@ const maxClassesPerStudent: number = 8
 // Manually change this value here to switch seed password environment targets
 // Valid options: "DEV" | "STAGING" | "PROD"
 // =========================================================================
-const SEED_TARGET: "DEV" | "STAGING" | "PROD" = "PROD";
+const SEED_TARGET: "DEV" | "STAGING" | "PROD" = "DEV";
 
 
 const generateInviteCode = (name: string) => {
@@ -107,7 +107,7 @@ async function main() {
     add test users (pwds stored privately in .env file)
      */
 
-    var additionalUser = {
+    let additionalUser = {
         id: crypto.randomUUID(),
         name: "Laura Wilcox",
         email: "laura_wilcox_73@fakeserver.io",

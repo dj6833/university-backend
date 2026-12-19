@@ -1,22 +1,16 @@
 import { slidingWindow } from "@arcjet/node";
 import type { ArcjetNodeRequest } from "@arcjet/node";
-import type { NextFunction, Request, Response } from "express";
-import { fromNodeHeaders } from "better-auth/node"; // ◄ Added this import
+import type { NextFunction, Request, RequestHandler, Response } from "express";
+import { fromNodeHeaders } from "better-auth/node";
 
 import aj from "../config/arcjet.js";
-import { auth } from "../lib/auth.js"; // ◄ Import your actual initialized Better Auth server instance
+import { auth } from "../lib/auth.js";
 
-// Extend Express Request types locally if TypeScript complains about req.user or req.session
-interface AuthenticatedRequest extends Request {
-    user?: any;
-    session?: any;
-}
-
-const securityMiddleware = async (
-    req: AuthenticatedRequest, // ◄ Using our extended type
+const securityMiddleware: RequestHandler = async (
+    req: Request,
     res: Response,
     next: NextFunction
-) => {
+): Promise<void> => {
     try {
         // BETTER AUTH SESSION CHECK (Runs globally across environments)
         const session = await auth.api.getSession({
@@ -30,18 +24,20 @@ const securityMiddleware = async (
         }
 
         if (!req.user) {
-            return res.status(401).json({
+            res.status(401).json({
                 error: "Unauthorised: No active user session found, please login."
             });
+            return;
         }
 
         // Environment bypass rule for local development to avoid arcJet checks
-        if (['test', 'development'].includes(<string>process.env.NODE_ENV)){
-           return next();
+        if (['test', 'development'].includes(process.env.NODE_ENV ?? "")) {
+            next();
+            return;
         }
 
         // ARCJET SECURITY & RATE LIMITING
-        const role = req.user?.role ?? "guest";
+        const role = req.user.role ?? "guest";
 
         let limit: number;
         let message: string;
@@ -83,24 +79,27 @@ const securityMiddleware = async (
         const decision = await client.protect(arcjetRequest);
 
         if (decision.isDenied() && decision.reason.isBot()) {
-            return res.status(403).json({
+            res.status(403).json({
                 error: "Forbidden",
                 message: "Automated requests are not allowed",
             });
+            return;
         }
 
         if (decision.isDenied() && decision.reason.isShield()) {
-            return res.status(403).json({
+            res.status(403).json({
                 error: "Forbidden",
                 message: "Request blocked by security policy",
             });
+            return;
         }
 
         if (decision.isDenied() && decision.reason.isRateLimit()) {
-            return res.status(429).json({
+            res.status(429).json({
                 error: "Too Many Requests",
                 message,
             });
+            return;
         }
 
         next();
